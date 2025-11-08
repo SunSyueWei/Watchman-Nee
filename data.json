@@ -1,0 +1,57 @@
+[
+  {
+    "id": 1,
+    "title": "關於小排服事的負擔",
+    "chapter": "第一章 小排的實行",
+    "section": "導言",
+    "year": 1971,
+    "body": "小排 的 基層 服事 著重 在 家聚會 與 牧養。",
+    "book": "羅馬書",
+    "chapterNo": 8,
+    "verseNo": 1
+  },
+  {
+    "id": 2,
+    "title": "召會基層服事的路",
+    "chapter": "第二章 基層服事",
+    "section": "實行與見證",
+    "year": 1974,
+    "body": "基層 服事 需要 成全 聖徒 並 建立 家聚會 的 網絡。",
+    "book": "羅馬書",
+    "chapterNo": 8,
+    "verseNo": 1
+  },
+  {
+    "id": 3,
+    "title": "身體配搭與家聚會",
+    "chapter": "第三章 身體配搭",
+    "section": "原則",
+    "year": 1980,
+    "body": "身體 配搭 強調 家聚會 與 牧養 的 平衡。",
+    "book": "希伯來書",
+    "chapterNo": 5,
+    "verseNo": 7
+  },
+  {
+    "id": 4,
+    "title": "從創世記看神經綸",
+    "chapter": "第一章 起頭",
+    "section": "神的目標",
+    "year": 1969,
+    "body": "創世記 顯示 神 永遠 計畫 與 人 的 配合。",
+    "book": "創世記",
+    "chapterNo": 1,
+    "verseNo": 1
+  },
+  {
+    "id": 5,
+    "title": "啟示錄中的得勝者",
+    "chapter": "第四章 得勝",
+    "section": "信息一",
+    "year": 1984,
+    "body": "得勝者 乃是 愛主 並 在 生活 中 見證 主 的 人。",
+    "book": "啟示錄",
+    "chapterNo": 2,
+    "verseNo": 7
+  }
+]

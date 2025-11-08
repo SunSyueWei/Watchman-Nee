@@ -1,0 +1,175 @@
+
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>線上索引搜尋</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <script defer src="https://cdn.jsdelivr.net/npm/flexsearch@0.7.43/dist/flexsearch.bundle.js"></script>
+  <style>
+    :root { --radius: 14px; --border:#e7e7e7; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 14px; line-height: 1.45; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    .tabs { display:flex; gap:8px; margin: 10px 0 12px; }
+    .tab { padding: 8px 12px; border:1px solid var(--border); border-radius: var(--radius); }
+    .tab.active { background:#f6f6f6; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .field-group { display:flex; gap:8px; flex-wrap:wrap; }
+    input[type="search"], input[type="number"], select { padding:10px 12px; border-radius:12px; border:1px solid #d3d3d3; }
+    button { padding:10px 14px; border-radius:12px; border:1px solid #d3d3d3; background:#fff; }
+    .card { border:1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; }
+    .muted { color:#666; font-size:12px; }
+    .count { font-size:13px; color:#333; margin:6px 0; }
+    .badge { background:#efefef; border-radius: 6px; padding: 2px 6px; margin-left:6px; font-size:12px; }
+    mark { background: #ffee99; padding:0 2px; border-radius:4px; }
+    .footer { margin: 14px 0 28px; color:#666; font-size:12px; }
+  </style>
+</head>
+<body>
+  <h1>線上索引搜尋（可用手機維護資料）</h1>
+  <div class="tabs">
+    <div class="tab active" data-tab="text">搜尋文字</div>
+    <div class="tab" data-tab="bible">搜尋經文</div>
+  </div>
+
+  <div id="pane-text">
+    <div class="row">
+      <input id="q" type="search" placeholder="空白＝AND（例：小排 基層）" style="flex:1">
+      <button id="btnSearch">搜尋</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="field-group">
+        <label><input type="radio" name="field" value="body" checked> 全文</label>
+        <label><input type="radio" name="field" value="section"> 段名</label>
+        <label><input type="radio" name="field" value="chapter"> 章名</label>
+        <label><input type="radio" name="field" value="title"> 標題</label>
+      </div>
+      <label>排序
+        <select id="sort">
+          <option value="score">出現次數</option>
+          <option value="year">年份</option>
+        </select>
+      </label>
+    </div>
+    <div class="muted">提示：支援多字串 AND，結果會自動高亮關鍵字。</div>
+    <div id="results"></div>
+  </div>
+
+  <div id="pane-bible" style="display:none">
+    <div class="row">
+      <label>卷
+        <select id="book">
+          <option>創世記</option><option>出埃及記</option><option>利未記</option>
+          <option>民數記</option><option>申命記</option><option>羅馬書</option>
+          <option>希伯來書</option><option>啟示錄</option>
+        </select>
+      </label>
+      <label>章 <input id="chapterNo" type="number" min="1" value="1" style="width:90px"></label>
+      <label>節 <input id="verseNo" type="number" min="1" value="1" style="width:90px"></label>
+      <label>排序
+        <select id="sortBible">
+          <option value="score">出現次數</option>
+          <option value="year">年份</option>
+        </select>
+      </label>
+      <button id="btnBibleSearch">搜尋</button>
+    </div>
+    <div class="muted">示例：羅馬書 8:1。</div>
+    <div id="results-bible"></div>
+  </div>
+
+  <div class="footer">資料源：<code>data.json</code>（同目錄）。以手機編輯後重新上傳即可更新。</div>
+
+<script>
+const state = {docs: []};
+
+// 1) 載入資料檔
+async function loadData() {
+  const res = await fetch('data.json?cache=' + Date.now());
+  state.docs = await res.json();
+  buildIndices();
+}
+
+let idxBody, idxTitle, idxChapter, idxSection;
+
+function buildIndices() {
+  idxBody = new FlexSearch.Document({ document:{ id:"id", index:["body"], store:["title","chapter","section","year","body","book","chapterNo","verseNo"]}});
+  idxTitle = new FlexSearch.Document({ document:{ id:"id", index:["title"], store:["title","chapter","section","year","body","book","chapterNo","verseNo"]}});
+  idxChapter = new FlexSearch.Document({ document:{ id:"id", index:["chapter"], store:["title","chapter","section","year","body","book","chapterNo","verseNo"]}});
+  idxSection = new FlexSearch.Document({ document:{ id:"id", index:["section"], store:["title","chapter","section","year","body","book","chapterNo","verseNo"]}});
+  for (const d of state.docs) { idxBody.add(d); idxTitle.add(d); idxChapter.add(d); idxSection.add(d); }
+}
+
+function getIndex(field){
+  return field==="title"?idxTitle: field==="chapter"?idxChapter: field==="section"?idxSection: idxBody;
+}
+
+function andSearch(idx, query, field){
+  const terms = query.trim().split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  let sets = terms.map(t => new Set(idx.search({query:t, index:field?[field]:undefined}).flatMap(g => g.result)));
+  return [...sets.reduce((a,s)=> new Set([...a].filter(x=>s.has(x))))];
+}
+
+function highlight(text, terms){
+  let out = text;
+  for (const t of terms) if (t) {
+    out = out.replace(new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), "gi"), m => `<mark>${m}</mark>`);
+  }
+  return out;
+}
+
+function render(ids, containerId, sortBy, terms){
+  const el = document.getElementById(containerId);
+  const items = state.docs.filter(d => ids.includes(d.id));
+  function hits(d){
+    const hay = (d.body + " " + d.title).toLowerCase();
+    return terms.reduce((c,t)=> c + (hay.match(new RegExp(t.toLowerCase(),"g"))||[]).length, 0);
+  }
+  if (sortBy==="year") items.sort((a,b)=> a.year - b.year);
+  else items.sort((a,b)=> hits(b) - hits(a));
+
+  el.innerHTML = `<div class="count">共 ${items.length} 筆結果</div>`;
+  for (const d of items){
+    const card = document.createElement("div"); card.className="card";
+    const title = document.createElement("div");
+    title.innerHTML = `<strong>${highlight(d.title, terms)}</strong> <span class="badge">${d.year}</span>`;
+    const meta = document.createElement("div"); meta.className="muted"; meta.textContent = `${d.chapter} · ${d.section}`;
+    const p = document.createElement("p"); p.innerHTML = highlight(d.body, terms);
+    card.appendChild(title); card.appendChild(meta); card.appendChild(p);
+    el.appendChild(card);
+  }
+}
+
+// 綁定 UI
+document.getElementById('btnSearch').addEventListener('click',()=>{
+  const q = document.getElementById('q').value||"";
+  const field = document.querySelector("input[name='field']:checked").value;
+  const sort = document.getElementById('sort').value;
+  const idx = getIndex(field);
+  const ids = andSearch(idx, q, field);
+  render(ids, 'results', sort, q.trim().split(/\s+/));
+});
+document.getElementById('btnBibleSearch').addEventListener('click',()=>{
+  const book = document.getElementById('book').value;
+  const ch = parseInt(document.getElementById('chapterNo').value||"1", 10);
+  const vs = parseInt(document.getElementById('verseNo').value||"1", 10);
+  const sort = document.getElementById('sortBible').value;
+  const ids = state.docs.filter(d => d.book===book && d.chapterNo===ch && d.verseNo===vs).map(d=>d.id);
+  render(ids, 'results-bible', sort, [book, String(ch), String(vs)]);
+});
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    const which = tab.dataset.tab;
+    document.getElementById('pane-text').style.display = which==='text'? '':'none';
+    document.getElementById('pane-bible').style.display = which==='bible'? '':'none';
+  });
+});
+
+loadData();
+</script>
+</body>
+</html>
